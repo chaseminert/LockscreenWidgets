@@ -21,8 +21,18 @@ jobs:
       - name: Install Android platform and hidden API stubs
         run: |
           chmod +x gradlew
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-37.0"
-          curl --fail --location --output "$ANDROID_HOME/platforms/android-37.0/android.jar" https://github.com/Reginer/aosp-android-jar/raw/refs/heads/main/android-37/android-jdk21.jar
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-37.0" "platforms;android-37.2"
+          curl --fail --location --output "$RUNNER_TEMP/hidden-android.jar" https://github.com/Reginer/aosp-android-jar/raw/refs/heads/main/android-37/android-jdk21.jar
+          jar tf "$RUNNER_TEMP/hidden-android.jar" > "$RUNNER_TEMP/hidden-classes.txt"
+          grep -Fx 'android/app/IWallpaperManager.class' "$RUNNER_TEMP/hidden-classes.txt"
+          grep -Fx 'android/os/ServiceManager.class' "$RUNNER_TEMP/hidden-classes.txt"
+          for platform in "$ANDROID_HOME"/platforms/android-37*; do
+            if [ -f "$platform/android.jar" ]; then
+              echo "Installing hidden API stubs in $platform"
+              cp "$RUNNER_TEMP/hidden-android.jar" "$platform/android.jar"
+            fi
+          done
+          test -f "$ANDROID_HOME/platforms/android-37.2/android.jar"
       - name: Build debug APK
         run: ./gradlew :app:assembleDebug --stacktrace --no-daemon
       - name: Upload test APK
