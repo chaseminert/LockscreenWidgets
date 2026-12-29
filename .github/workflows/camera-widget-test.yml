@@ -1,0 +1,33 @@
+name: Camera widget test APK (v4.7.5)
+
+on:
+  push:
+    branches: [camera-widget-fix-4.7.5]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: corretto
+          java-version: '21'
+      - name: Install Android platform and hidden API stubs
+        run: |
+          chmod +x gradlew
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-37.0"
+          curl --fail --location --output "$ANDROID_HOME/platforms/android-37.0/android.jar" https://github.com/Reginer/aosp-android-jar/raw/refs/heads/main/android-37/android-jdk21.jar
+      - name: Build debug APK
+        run: ./gradlew :app:assembleDebug --stacktrace --no-daemon
+      - name: Upload test APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: WidgetsAnywhere-CameraFix-debug
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
