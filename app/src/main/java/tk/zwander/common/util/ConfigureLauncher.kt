@@ -243,7 +243,41 @@ class ConfigureLauncher(
                         "Failed to configure widget. Result code $resultCode, id $id.",
                         null,
                     )
-                    finishIfNoErrors()
+
+                    // Samsung Camera may save its album settings but report RESULT_CANCELED.
+                    // Never assume a cancellation is success: let the user explicitly choose.
+                    if (
+                        resultCode == android.app.Activity.RESULT_CANCELED &&
+                        widgetInfo != null &&
+                        widgetInfo.provider.packageName == "com.sec.android.app.camera" &&
+                        currentConfigId == id &&
+                        !activity.isFinishing &&
+                        !activity.isDestroyed
+                    ) {
+                        androidx.appcompat.app.AlertDialog.Builder(activity)
+                            .setTitle("Keep Camera widget?")
+                            .setMessage(
+                                "Samsung Camera reported that configuration was canceled. " +
+                                    "If you selected an album and pressed Save, you can keep this widget " +
+                                    "and test whether it uses that album. Otherwise, discard it.",
+                            )
+                            .setPositiveButton("Keep widget") { _, _ ->
+                                val boundInfo = activity.appWidgetManager.getAppWidgetInfo(id)
+                                if (currentConfigId == id && boundInfo != null &&
+                                    boundInfo.provider == widgetInfo.provider
+                                ) {
+                                    currentConfigId = null
+                                    addNewWidget(id, boundInfo)
+                                } else {
+                                    finishIfNoErrors()
+                                }
+                            }
+                            .setNegativeButton("Discard") { _, _ -> finishIfNoErrors() }
+                            .setOnCancelListener { finishIfNoErrors() }
+                            .show()
+                    } else {
+                        finishIfNoErrors()
+                    }
                 }
             } else {
                 activity.logUtils.debugLog(
